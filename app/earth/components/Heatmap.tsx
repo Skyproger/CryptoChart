@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { MarketCoin } from '../lib/coingecko';
+import type { MarketCoin } from '../lib/market-coin';
 import { formatPct, formatUsd } from '../lib/format';
 import { squarify, type TreemapRect } from '../lib/treemap';
 import { assignCoinsToContinents, CONTINENT_COLORS, type ContinentCode } from '../lib/continents';

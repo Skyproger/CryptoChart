@@ -1,80 +1,45 @@
 'use server';
 
-import qs from 'query-string';
+import { CoinGeckoRateLimitError, fetcher } from './coingecko';
+import { PERIOD_CONFIG } from '@/constants';
 
-const BASE_URL = process.env.COINGECKO_BASE_URL;
-const API_KEY = process.env.COINGECKO_API_KEY;
+type Price = { usd: number; usd_24h_change?: number; last_updated_at?: number };
 
-if (!BASE_URL) throw new Error('Could not get base url');
-if (!API_KEY) throw new Error('Could not get api key');
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function requestOnce(url: string, revalidate: number) {
-  return fetch(url, {
-    headers: {
-      'x-cg-demo-api-key': API_KEY,
-      'Content-Type': 'application/json',
-    } as Record<string, string>,
-    next: { revalidate },
-  });
+function failure(error: unknown) {
+  console.error('CoinGecko request failed', error);
+  return {
+    ok: false as const,
+    rateLimited: error instanceof CoinGeckoRateLimitError,
+  };
 }
 
-export async function fetcher<T>(
-  endpoint: string,
-  params?: QueryParams,
-  revalidate = 60,
-): Promise<T> {
-  const url = qs.stringifyUrl(
-    {
-      url: `${BASE_URL}/${endpoint}`,
-      query: params,
-    },
-    { skipEmptyString: true, skipNull: true },
-  );
-
-  let response = await requestOnce(url, revalidate);
-
-  if (response.status === 429) {
-    await sleep(1500);
-    response = await requestOnce(url, revalidate);
-  }
-
-  if (!response.ok) {
-    if (response.status === 429) {
-      throw new Error('Слишком много запросов к CoinGecko. Подожди немного и обнови страницу.');
-    }
-
-    const errorBody = await response.json().catch(() => ({}));
-    const message =
-      errorBody?.status?.error_message ||
-      errorBody?.error_message ||
-      (typeof errorBody?.error === 'string' ? errorBody.error : null) ||
-      response.statusText;
-
-    throw new Error(`API Error: ${response.status}: ${message} (${url})`);
-  }
-
-  return response.json();
-}
-
-export async function getLivePrice(
-  coinId: string,
-): Promise<{ usd: number; usd_24h_change?: number } | null> {
+export async function getLivePrice(coinId: string) {
   try {
-    const data = await fetcher<Record<string, { usd: number; usd_24h_change?: number }>>(
-      '/simple/price',
-      {
-        ids: coinId,
-        vs_currencies: 'usd',
-        include_24hr_change: 'true',
-      },
-      15,
-    );
+    const prices = await fetcher<Record<string, Price>>('/simple/price', {
+      ids: coinId,
+      vs_currencies: 'usd',
+      include_24hr_change: true,
+      include_last_updated_at: true,
+    });
+    const data = prices?.[coinId];
+    if (!data || !Number.isFinite(data.usd)) throw new Error('Missing USD price');
+    return { ok: true as const, data };
+  } catch (error) {
+    return failure(error);
+  }
+}
 
-    return data?.[coinId] ?? null;
-  } catch (e) {
-    console.error('Failed to fetch live price', e);
-    return null;
+export async function getCandles(coinId: string, period: Period) {
+  try {
+    if (!Object.hasOwn(PERIOD_CONFIG, period)) throw new Error('Unsupported chart period');
+    const data = await fetcher<OHLCData[]>(`/coins/${encodeURIComponent(coinId)}/ohlc`, {
+      vs_currency: 'usd',
+      days: PERIOD_CONFIG[period].days,
+      precision: 'full',
+    });
+    if (!Array.isArray(data)) throw new Error('Invalid OHLC response');
+    return { ok: true as const, data };
+  } catch (error) {
+    return failure(error);
   }
 }

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { connection } from 'next/server';
 import CoinOverview from '@/components/home/CoinOverview';
 import TrendingCoins from '@/components/home/TrendingCoins';
 import {
@@ -9,7 +10,7 @@ import {
 import Categories from '@/components/home/Categories';
 
 const Page = async () => {
-  //Он запускает рендер обоих компонентов параллельно
+  await connection();
   return (
     <main className="py-6 md:py-12 mx-auto px-4 sm:px-6 max-w-360 w-full space-y-6">
       <section className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 items-start lg:items-center gap-6">

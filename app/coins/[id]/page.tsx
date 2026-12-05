@@ -1,21 +1,27 @@
-import { fetcher } from '@/lib/coingecko.actions';
+import { fetcher } from '@/lib/coingecko';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import LiveDataWrapper from '@/components/LiveDataWrapper';
 import Converter from '@/components/Converter';
+import { getCandles } from '@/lib/coingecko.actions';
+import { MarketRequestError } from '@/components/MarketRequestError';
 
 const Page = async ({ params }: NextPageProps) => {
   const { id } = await params;
 
-  const [coinData, coinOHLCData] = await Promise.all([
-    fetcher<CoinDetailsData>(`/coins/${id}`),
-    fetcher<OHLCData[]>(`/coins/${id}/ohlc`, {
-      vs_currency: 'usd',
-      days: 1,
-      precision: 'full',
-    }),
+  const [coinResult, chartResult] = await Promise.allSettled([
+    fetcher<CoinDetailsData>(`/coins/${encodeURIComponent(id)}`),
+    getCandles(id, 'daily'),
   ]);
+
+  if (coinResult.status === 'rejected') {
+    console.error('Failed to load coin details', coinResult.reason);
+    return <MarketRequestError message="Не удалось загрузить монету." />;
+  }
+
+  const coinData = coinResult.value;
+  const chart = chartResult.status === 'fulfilled' ? chartResult.value : null;
 
   const coinDetails = [
     {
@@ -53,7 +59,12 @@ const Page = async ({ params }: NextPageProps) => {
   return (
     <main className="py-12 px-4 sm:px-6 mx-auto max-w-360 size-full grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 items-center gap-6 xl:gap-10 justify-center">
       <section className="size-full xl:col-span-2">
-        <LiveDataWrapper coinId={id} coin={coinData} coinOHLCData={coinOHLCData} />
+        <LiveDataWrapper
+          coinId={id}
+          coin={coinData}
+          coinOHLCData={chart?.ok ? chart.data : undefined}
+          chartLoadFailed={!chart?.ok}
+        />
       </section>
 
       <section className="size-full max-lg:mt-8 lg:col-span-1">

@@ -6,3 +6,6 @@ public
 *.config.js
 *.config.mjs
 *.config.ts
+.next-browser-test
+test-results
+playwright-report

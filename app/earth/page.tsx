@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { Heatmap } from './components/Heatmap';
 import { Globe3D } from './components/Globe3D';
-import { cgFetch, type MarketCoin } from './lib/coingecko';
+import { connection } from 'next/server';
+import { fetcher } from '@/lib/coingecko';
+import { MarketRequestError } from '@/components/MarketRequestError';
+import type { MarketCoin } from './lib/market-coin';
 import './globalss.css';
 
 export const metadata: Metadata = {
@@ -9,19 +12,23 @@ export const metadata: Metadata = {
   description: 'Crypto market terminal — global stats, heatmap and 3D exchange globe.',
 };
 
-async function getCoins(): Promise<MarketCoin[]> {
-  try {
-    return await cgFetch<MarketCoin[]>(
-      '/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=15&page=1&sparkline=false&price_change_percentage=24h',
-      { revalidate: 60 },
-    );
-  } catch {
-    return [];
-  }
-}
-
 export default async function Home() {
-  const coins = await getCoins();
+  await connection();
+  let coins;
+  try {
+    coins = await fetcher<MarketCoin[]>('/coins/markets', {
+      vs_currency: 'usd',
+      order: 'market_cap_desc',
+      per_page: 15,
+      page: 1,
+      sparkline: false,
+      price_change_percentage: '24h',
+    });
+    if (!Array.isArray(coins)) throw new Error('Invalid market data');
+  } catch (error) {
+    console.error('Failed to load the market terminal', error);
+    return <MarketRequestError message="Не удалось загрузить данные рынка." />;
+  }
 
   return (
     <main className="earth-page flex min-h-screen flex-col">

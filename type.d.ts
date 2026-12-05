@@ -7,6 +7,7 @@ interface NextPageProps {
 
 interface CandlestickChartProps {
   data?: OHLCData[];
+  initialLoadFailed?: boolean;
   coinId: string;
   height?: number;
   children?: React.ReactNode;
@@ -80,6 +81,7 @@ interface TrendingCoin {
 }
 
 interface CoinDetailsData {
+  last_updated?: string;
   id: string;
   name: string;
   symbol: string;
@@ -132,6 +134,7 @@ interface LiveDataProps {
   coinId: string;
   coin: CoinDetailsData;
   coinOHLCData?: OHLCData[];
+  chartLoadFailed?: boolean;
   children?: React.ReactNode;
 }
 

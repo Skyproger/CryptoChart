@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getCandlestickConfig, getChartConfig, PERIOD_BUTTONS, PERIOD_CONFIG } from '@/constants';
+import { getCandlestickConfig, getChartConfig, PERIOD_BUTTONS } from '@/constants';
 import { CandlestickSeries, createChart, IChartApi, ISeriesApi } from 'lightweight-charts';
-import { fetcher } from '@/lib/coingecko.actions';
-import { convertOHLCData } from '@/lib/utils';
+import { getCandles } from '@/lib/coingecko.actions';
+import { convertOHLCData } from '@/lib/candles';
 
 const CandlestickChart = ({
   children,
   data,
   coinId,
   height = 360,
+  initialLoadFailed = false,
   initialPeriod = 'daily',
 }: CandlestickChartProps) => {
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
@@ -19,34 +20,33 @@ const CandlestickChart = ({
 
   const lastFittedPeriodRef = useRef<Period | null>(null);
   const [chartData, setChartData] = useState({ period: initialPeriod, data: data ?? [] });
-  const [isPending, setIsPending] = useState(false);
+  const pendingRef = useRef(false);
+  const [pendingPeriod, setPendingPeriod] = useState<Period>();
+  const [failure, setFailure] = useState<{ period: Period; rateLimited?: boolean } | null>(
+    initialLoadFailed ? { period: initialPeriod } : null,
+  );
   const { period, data: ohlcData } = chartData;
-
-  const preparedCandles = useMemo(() => {
-    const convertedToSeconds = ohlcData.map(
-      (item) => [Math.floor(item[0] / 1000), item[1], item[2], item[3], item[4]] as OHLCData,
-    );
-    return convertOHLCData(convertedToSeconds);
-  }, [ohlcData]);
+  const preparedCandles = useMemo(() => convertOHLCData(ohlcData), [ohlcData]);
 
   const handlePeriodChange = async (newPeriod: Period) => {
-    if (newPeriod === period || isPending) return;
+    if (pendingRef.current || (newPeriod === period && !failure)) return;
+    pendingRef.current = true;
+    setPendingPeriod(newPeriod);
 
-    setIsPending(true);
     try {
-      const { days } = PERIOD_CONFIG[newPeriod];
-      const newData = await fetcher<OHLCData[]>(`/coins/${coinId}/ohlc`, {
-        vs_currency: 'usd',
-        days,
-        precision: 'full',
-      });
+      const result = await getCandles(coinId, newPeriod);
+      if (!result.ok || (result.data.length > 0 && !convertOHLCData(result.data).length)) {
+        setFailure({ period: newPeriod, rateLimited: !result.ok && result.rateLimited });
+        return;
+      }
 
-      // Keep the selected period and its candles in sync, including on request failure.
-      setChartData({ period: newPeriod, data: newData ?? [] });
-    } catch (e) {
-      console.error('Failed to fetch OHLCData', e);
+      setChartData({ period: newPeriod, data: result.data });
+      setFailure(null);
+    } catch {
+      setFailure({ period: newPeriod });
     } finally {
-      setIsPending(false);
+      pendingRef.current = false;
+      setPendingPeriod(undefined);
     }
   };
 
@@ -116,7 +116,9 @@ const CandlestickChart = ({
                     : 'rounded-sm border-0 cursor-pointer px-2.5 py-2 text-xs xl:text-sm text-purple-100 hover:bg-dark-400 hover:text-white'
                 }
                 onClick={() => handlePeriodChange(value)}
-                disabled={isPending}
+                type="button"
+                aria-pressed={isActive}
+                disabled={Boolean(pendingPeriod)}
               >
                 {label}
               </button>
@@ -125,6 +127,24 @@ const CandlestickChart = ({
         </div>
       </div>
 
+      <div className="flex items-center gap-3 text-sm text-purple-100/70">
+        <p role="status">
+          {pendingPeriod
+            ? `Загрузка ${PERIOD_BUTTONS.find(({ value }) => value === pendingPeriod)?.label}…`
+            : failure
+              ? `Не удалось загрузить ${PERIOD_BUTTONS.find(({ value }) => value === failure.period)?.label}${failure.rateLimited ? ' · лимит CoinGecko' : ''}`
+              : preparedCandles.length === 0 && 'За этот период данных нет'}
+        </p>
+        {failure && !pendingPeriod && (
+          <button
+            type="button"
+            className="underline"
+            onClick={() => handlePeriodChange(failure.period)}
+          >
+            Повторить
+          </button>
+        )}
+      </div>
       <div ref={chartContainerRef} className="w-full min-h-50" style={{ height }} />
     </div>
   );

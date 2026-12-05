@@ -1,10 +1,10 @@
-import { fetcher } from '@/lib/coingecko.actions';
+import { fetcher } from '@/lib/coingecko';
 import Link from 'next/link';
 import Image from 'next/image';
 import { cn, formatCurrency, formatPercentage } from '@/lib/utils';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import DataTable from '@/components/DataTable';
-import { TrendingCoinsFallback } from './fallback';
+import { MarketRequestError } from '@/components/MarketRequestError';
 
 const TrendingCoins = async () => {
   let trendingCoins;
@@ -13,7 +13,7 @@ const TrendingCoins = async () => {
     trendingCoins = await fetcher<{ coins: TrendingCoin[] }>('/search/trending', undefined, 300);
   } catch (error) {
     console.error('Error fetching trending coins:', error);
-    return <TrendingCoinsFallback />;
+    return <MarketRequestError message="Не удалось загрузить популярные монеты." />;
   }
 
   const columns: DataTableColumn<TrendingCoin>[] = [

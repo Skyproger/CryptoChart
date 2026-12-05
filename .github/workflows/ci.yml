@@ -43,6 +43,9 @@ jobs:
       - name: Check types
         run: npm run typecheck
 
+      - name: Test market data logic
+        run: npm test
+
       - name: Validate build environment
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}

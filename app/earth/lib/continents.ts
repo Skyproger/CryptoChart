@@ -1,5 +1,5 @@
 import countryContinents from './country-continents.json';
-import type { MarketCoin } from './coingecko';
+import type { MarketCoin } from './market-coin';
 
 export type ContinentCode = 'NA' | 'SA' | 'EU' | 'AF' | 'AS' | 'OC' | 'AN';
 

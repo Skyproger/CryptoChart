@@ -7,7 +7,7 @@ import { feature } from 'topojson-client';
 import * as THREE from 'three';
 import type { Feature, FeatureCollection, Geometry, Polygon, MultiPolygon } from 'geojson';
 import type { Topology } from 'topojson-specification';
-import type { MarketCoin } from '../lib/coingecko';
+import type { MarketCoin } from '../lib/market-coin';
 import {
   assignCoinsToContinents,
   CONTINENT_COLORS,

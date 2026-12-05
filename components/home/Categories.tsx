@@ -1,9 +1,9 @@
-import { fetcher } from '@/lib/coingecko.actions';
+import { fetcher } from '@/lib/coingecko';
 import DataTable from '@/components/DataTable';
 import Image from 'next/image';
 import { cn, formatCurrency, formatPercentage } from '@/lib/utils';
 import { TrendingDown, TrendingUp } from 'lucide-react';
-import { CategoriesFallback } from './fallback';
+import { MarketRequestError } from '@/components/MarketRequestError';
 
 const Categories = async () => {
   try {
@@ -77,7 +77,7 @@ const Categories = async () => {
     );
   } catch (error) {
     console.error('Error fetching categories:', error);
-    return <CategoriesFallback />;
+    return <MarketRequestError message="Не удалось загрузить категории." />;
   }
 };
 

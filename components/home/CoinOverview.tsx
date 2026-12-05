@@ -1,25 +1,26 @@
-import { fetcher } from '@/lib/coingecko.actions';
+import { fetcher } from '@/lib/coingecko';
 import Image from 'next/image';
 import { formatCurrency } from '@/lib/utils';
-import { CoinOverviewFallback } from './fallback';
+import { MarketRequestError } from '@/components/MarketRequestError';
+import { getCandles } from '@/lib/coingecko.actions';
 import CandlestickChart from '@/components/CandlestickChart';
 
 const CoinOverview = async () => {
   try {
-    const [coin, coinOHLCData] = await Promise.all([
+    const [coin, chart] = await Promise.all([
       fetcher<CoinDetailsData>('/coins/bitcoin', {
         dex_pair_format: 'symbol',
       }),
-      fetcher<OHLCData[]>('/coins/bitcoin/ohlc', {
-        vs_currency: 'usd',
-        days: 1,
-        precision: 'full',
-      }),
+      getCandles('bitcoin', 'daily'),
     ]);
 
     return (
       <div className="w-full h-full xl:col-span-2 px-2 bg-dark-500 rounded-xl">
-        <CandlestickChart data={coinOHLCData} coinId="bitcoin">
+        <CandlestickChart
+          data={chart.ok ? chart.data : undefined}
+          initialLoadFailed={!chart.ok}
+          coinId="bitcoin"
+        >
           <div className="flex-1 mb-2 flex gap-2 md:gap-3 pt-2">
             <Image
               src={coin.image.large}
@@ -42,7 +43,7 @@ const CoinOverview = async () => {
     );
   } catch (error) {
     console.error('Error fetching coin overview:', error);
-    return <CoinOverviewFallback />;
+    return <MarketRequestError message="Не удалось загрузить обзор Bitcoin." />;
   }
 };
 
